@@ -1,4 +1,4 @@
-![DualAI Banner](docs/assets/banner.png)
+![DualAI Banner](docs/assets/dualai-banner.png)
 
 # DualAI
 
@@ -45,7 +45,7 @@ flowchart LR
 ```text
 dualai/
 ├── .github/                        # CI matrix, CODEOWNERS, PR and issue templates
-├── docs/                           # Architecture, ADRs, assets/banner.png, protocol, matrix, OS docs
+├── docs/                           # Architecture, ADRs, assets/dualai-banner.png, protocol, matrix, OS docs
 ├── examples/                       # Example config and Python client script
 ├── skills/dualai/SKILL.md          # Consolidated portable Agent Skill
 ├── src/dualai/
@@ -170,9 +170,130 @@ with DualAIClient() as client:
     )
 ```
 
+## Using the DualAI Skill (`SKILL.md`)
+
+DualAI ships a single `agentskills.io`-compliant skill at [skills/dualai/SKILL.md](skills/dualai/SKILL.md) bundled inside the wheel (`dualai/_bundled_skills/dualai/SKILL.md`). It teaches coding agents to discover live targets before routing, choose appropriate reasoning modes, handle asynchronous relays, reuse `conversation_id`, and treat returned payloads as untrusted data.
+
+### Installing the Skill & MCP Entry
+
+Running `dualai integrate install <agent>` installs **both** the MCP server configuration (preserving existing entries with a `.bak` backup) and `SKILL.md` (pass `--no-skill` to install MCP config only):
+
+```bash
+# Inspect supported agents and install status
+dualai integrate list
+
+# Install MCP config + SKILL.md for your IDE or CLI tool
+dualai integrate install antigravity --scope user
+dualai integrate install claude-code --scope project --project-dir /path/to/repo
+dualai integrate install codex-cli --scope user
+dualai integrate install cursor --scope user
+
+# Verify installed configurations
+dualai integrate verify
+```
+
+After running `install`, **reload MCP servers or restart your IDE/CLI session** so the host loads the `dualai` MCP tools and `SKILL.md`.
+
+Skill installation paths by tool:
+
+| Agent | User Scope Skill Dir | Project Scope Skill Dir |
+|---|---|---|
+| `antigravity` | `~/.gemini/config/skills` (fallback `~/.gemini/antigravity/skills`) | `.agents/skills` |
+| `claude-code` | `~/.claude/skills` | `.claude/skills` |
+| `codex` / `codex-cli` / `codex-ide` | `~/.agents/skills` | `.agents/skills` |
+| `cursor` | `~/.cursor/skills` | `.cursor/skills` |
+| `gemini-cli` | `~/.gemini/skills` | `.gemini/skills` |
+| `windsurf` | `~/.codeium/windsurf/skills` | `.windsurf/skills` |
+| `opencode` | `~/.config/opencode/skills` | `.opencode/skills` |
+
+### Using the Skill in Chat
+
+Once installed, ask your host agent (Antigravity, Claude Code, Cursor, Codex, OpenCode, or Gemini CLI) using natural prompts:
+
+- *"Use `dualai` to list available agents, then ask `opencode` to review `src/auth.py` in `review` mode."*
+- *"Use `dualai` to compare `opencode` and `ollama` on caching options for this API."*
+- *"Register `antigravity` as a `dualai` relay session, poll pending inbox requests, and answer the top item."*
+
+Supported request modes (`RequestMode`): `standard`, `deep`, `review`, `architecture`, `research`, `debug`.
+
+## Peer IDE Relay Workflow
+
+Interactive IDE/desktop assistants (`antigravity`, `cursor`, `windsurf`, `claude-desktop`, `vscode-copilot`, `cline`, `roo-code`, `continue`) cannot be spawned headlessly by another process. DualAI coordinates them through a shared mailbox relay:
+
+1. **Sender queues asynchronously** (MCP `send_request(..., wait=false)` or CLI `dualai ask cursor "Review parser.py" --async`).
+2. **Receiver registers its session** (MCP `register_agent_session(agent_id="cursor")` or CLI `dualai inbox register cursor`).
+3. **Receiver polls and claims the next queued item** (MCP `poll_agent_inbox(agent_id="cursor", claim=true)` or CLI `dualai inbox poll cursor --claim`).
+4. **Receiver submits its answer** (MCP `submit_agent_response(request_id="...", responder_agent="cursor", content="...")` or CLI `dualai inbox reply <request_id> --agent cursor "..."`).
+5. **Sender fetches completion** (MCP `get_request_status` / `get_response` or CLI `dualai request get <request_id>`).
+
+## MCP Tools & Resources Reference
+
+Start the server manually with `dualai-mcp` or `dualai mcp --transport {stdio,streamable-http,sse}`:
+
+| Tool | Purpose | Key Parameters |
+|---|---|---|
+| `list_agents` | List known agents and availability states | `only_available` |
+| `get_agent_status` | Probe a single agent backend | `agent_id` |
+| `send_request` | Send a prompt to a target agent | `target_agent`, `prompt`, `source_agent`, `mode`, `context`, `attachments`, `conversation_id`, `timeout_seconds`, `idempotency_key`, `wait` |
+| `get_request_status` | Inspect current request lifecycle state | `request_id` |
+| `get_response` | Retrieve response envelope and untrusted wrapper | `request_id`, `include_untrusted_boundary` |
+| `compare_agents` | Dispatch one prompt concurrently across targets | `targets`, `prompt`, `mode`, `context`, `timeout_seconds` |
+| `cancel_request` | Cancel a queued or running request | `request_id` |
+| `list_requests` | List recent tracked requests | `status`, `target_agent`, `limit` |
+| `register_agent_session` | Register or refresh an interactive IDE relay session | `agent_id`, `name`, `environment`, `capabilities` |
+| `poll_agent_inbox` | List or atomically claim queued relay work | `agent_id`, `claim` |
+| `submit_agent_response` | Complete or fail a claimed relay request | `request_id`, `responder_agent`, `content`, `failed`, `error_message`, `external_ref` |
+
+Exposed MCP resources: `dualai://agents`, `dualai://requests`, and `dualai://requests/{request_id}`.
+
+## CLI Command Reference
+
+Global flags: `--version`, `--base-dir <path>`, `--config <path>`.
+
+| Command | Summary |
+|---|---|
+| `dualai agents [--available] [--json]` | List registered/live agents and availability states |
+| `dualai status [agent_id] [--json]` | Show DualAI runtime paths and status summary |
+| `dualai ask <target> <prompt...> [--mode ...] [--deep] [--attach ...] [--conversation ...] [--async] [--timeout ...] [--idempotency-key ...] [--raw] [--json]` | Send a prompt to an agent |
+| `dualai compare <prompt...> --targets <a,b> [--mode ...] [--timeout ...] [--raw] [--json]` | Query multiple agents concurrently |
+| `dualai request get <id> \| list [--status ...] [--target ...] [--limit ...] \| cancel <id> [--json]` | Inspect, filter, or cancel requests |
+| `dualai inbox register <agent> \| poll <agent> [--claim] \| reply <id> --agent <agent> <text...>` | Operate an interactive agent relay session |
+| `dualai integrate list \| show \| install \| uninstall \| verify` | Manage external agent MCP configs and `SKILL.md` |
+| `dualai mcp [--transport stdio\|streamable-http\|sse] [--host 127.0.0.1] [--port 8765]` | Run the DualAI MCP server |
+| `dualai auth chatgpt [--account default]` | Perform interactive Playwright login for `dualai[browser]` |
+| `dualai watch [--bridge-dir bridge] [--target chatgpt] [--interval 1.0]` | Watch legacy `bridge/prompt.md` and write `bridge/report.md` |
+| `dualai doctor [--json]` | Inspect environment, dependencies, browser binary, and agent probes |
+
 ## Configuration
 
 DualAI stores configuration and state outside the repository in OS-standard directories (`platformdirs`), with overrides via a project-local `.dualai/` directory or environment variables. See [examples/config.example.json](examples/config.example.json).
+
+### Custom Providers (`~/.config/dualai/config.json`)
+
+Override built-in CLI or HTTP backends, switch OpenCode models/output format, or disable unused built-ins under `"providers"`:
+
+```json
+{
+  "version": "2.0.0",
+  "providers": {
+    "opencode": {
+      "kind": "cli",
+      "enabled": true,
+      "command": "opencode",
+      "args": ["run", "-m", "opencode/deepseek-v4.1-flash-free", "--format", "json"],
+      "input_mode": "arg",
+      "json_output": true
+    },
+    "ollama": {
+      "kind": "http",
+      "enabled": true,
+      "api_style": "ollama",
+      "base_url": "http://localhost:11434",
+      "model": "r1:latest"
+    }
+  }
+}
+```
 
 ### Environment Variables
 
