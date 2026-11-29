@@ -1,3 +1,5 @@
+![DualAI Banner](docs/assets/banner.png)
+
 # DualAI
 
 [![Cross-Platform CI](https://github.com/divyprj/dualai/actions/workflows/ci.yml/badge.svg)](https://github.com/divyprj/dualai/actions/workflows/ci.yml)
@@ -30,10 +32,20 @@ DualAI lets different AI coding assistants, CLI agents, and local/API models dis
 
 ## Architecture
 
+```mermaid
+flowchart LR
+    Callers["MCP Clients / CLI / Python API"] --> Engine["DualAIEngine"]
+    Engine --> Store["StateStore (FileLock + Atomic JSON)"]
+    Engine --> CLI["CliAgentTransport (opencode, claude, codex, gemini)"]
+    Engine --> HTTP["HttpAgentTransport (ollama, openai REST)"]
+    Engine --> Mailbox["MailboxTransport (IDE / Desktop Relays)"]
+    Engine --> Browser["ChatGPTWebTransport (Optional Playwright)"]
+```
+
 ```text
 dualai/
 ├── .github/                        # CI matrix, CODEOWNERS, PR and issue templates
-├── docs/                           # Architecture, ADRs, protocol, compatibility, cross-platform docs
+├── docs/                           # Architecture, ADRs, assets/banner.png, protocol, matrix, OS docs
 ├── examples/                       # Example config and Python client script
 ├── skills/dualai/SKILL.md          # Consolidated portable Agent Skill
 ├── src/dualai/
