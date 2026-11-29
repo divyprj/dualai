@@ -1,5 +1,9 @@
 # Security Policy
 
+## Supported Versions
+
+DualAI `2.0.x` on `main` receives active maintenance and security updates. The legacy standalone `bridge/` scripts (`v2.0.0` tag and earlier) are deprecated and no longer maintained.
+
 ## Scope and Trust Model
 
 DualAI is a local cross-agent orchestration layer. Its security model relies on the following guarantees:

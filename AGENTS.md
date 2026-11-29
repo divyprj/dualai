@@ -17,12 +17,15 @@ DualAI is a cross-platform Python communication and coordination layer connectin
 - `src/dualai/cli/`: `dualai` CLI and backward-compatible file watcher.
 - `src/dualai/integrations/`: Declarative adapters for external agents and `SKILL.md` installation.
 - `skills/dualai/SKILL.md`: Consolidated portable Agent Skill.
+- `examples/`: Example configuration and Python API client script.
+- `docs/`: Architecture, ADRs, protocol, compatibility matrix, and cross-platform docs.
 - `tests/`: `unit/`, `integration/`, and `compatibility/` suites.
+- `.github/`: CI workflows, `CODEOWNERS`, PR template, and issue templates.
 
 ## Commands
 
 ```bash
-ruff check src tests
+ruff check src tests examples
 mypy src
 pytest -v
 ```

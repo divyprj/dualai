@@ -11,7 +11,7 @@ metadata:
   version: "2.0.0"
 ---
 
-# DualAI — Universal Cross-Agent Collaboration
+# DualAI: Universal Cross-Agent Collaboration
 
 Use DualAI to discover available AI agents, exchange structured context, delegate
 reviews or research, compare independent responses, and track asynchronous requests.

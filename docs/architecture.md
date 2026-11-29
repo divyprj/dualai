@@ -60,8 +60,8 @@ stateDiagram-v2
 
 ## External Services
 
-- **Headless CLI Agents** (`CliAgentTransport`): Local CLI binaries such as `opencode`, `claude`, `codex`, and `gemini`.
-- **HTTP Model APIs** (`HttpAgentTransport`): Local Ollama instances (`OLLAMA_HOST`, default `http://localhost:11434`) and OpenAI-compatible REST endpoints (`OPENAI_BASE_URL`, default `https://api.openai.com/v1`).
+- **Headless CLI Agents** (`CliAgentTransport`): Local CLI binaries such as `opencode` (with optional `OPENCODE_MODEL`), `claude`, `codex`, and `gemini`, supporting plain markdown, single JSON, and NDJSON output streams.
+- **HTTP Model APIs** (`HttpAgentTransport`): Local Ollama instances (`OLLAMA_HOST`, default `http://localhost:11434`, auto-selecting the first installed non-embedding `/api/tags` model when `OLLAMA_MODEL` is unset) and OpenAI-compatible REST endpoints (`OPENAI_BASE_URL`, default `https://api.openai.com/v1`).
 - **Interactive IDE / Desktop Agents** (`MailboxTransport`): MCP/inbox relay clients including Antigravity, Cursor, Windsurf, Claude Desktop, VS Code Copilot, Cline, Roo Code, and Continue.
 - **Optional Web Automation** (`ChatGPTWebTransport`): Isolated Playwright browser automation kept outside core dependencies (`dualai[browser]`) with persistent local profile storage.
 
@@ -75,7 +75,7 @@ stateDiagram-v2
 
 - **No Automatic GUI Control**: Interactive IDE/desktop agents cannot be driven headlessly without an active relay session; synchronous `wait=True` requests fail fast with `AgentUnavailableError` when no live session heartbeat is registered.
 - **Single-Host Coordination**: `StateStore` relies on local OS advisory locking (`filelock`) and atomic `os.replace`, targeting single-machine agent coordination rather than distributed cross-host state.
-- **Platform Verification Scope**: Live execution in this workspace covers Linux (`x86_64`), while Windows and macOS behavior relies on host-level compatibility tests and the CI matrix; see [cross-platform.md](cross-platform.md).
+- **Platform Verification Scope**: Automated lint, strict `mypy`, `pytest` (`test_posix_private_permissions` skipped on non-POSIX Windows), and CLI/MCP smoke checks run across Linux, Windows, and macOS (`Python 3.10` to `3.13`) via `.github/workflows/ci.yml`, whereas interactive desktop IDE and live agent runs were executed locally on Linux (`x86_64`); see [cross-platform.md](cross-platform.md).
 
 ## Architecture Decision Records
 

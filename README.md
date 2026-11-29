@@ -1,8 +1,17 @@
 # DualAI
 
+[![Cross-Platform CI](https://github.com/divyprj/dualai/actions/workflows/ci.yml/badge.svg)](https://github.com/divyprj/dualai/actions/workflows/ci.yml)
+
 Universal, cross-platform AI-to-AI communication and coordination layer.
 
 DualAI lets different AI coding assistants, CLI agents, and local/API models discover one another, exchange structured context, delegate work, compare independent outputs, and preserve conversation continuity over one shared MCP, CLI, and Python protocol.
+
+## Technology Stack
+
+- **Language & Validation:** Python 3.10+, Pydantic v2 (`pyproject.toml`)
+- **MCP & Protocol Transport:** Official `mcp` SDK (`stdio`, `streamable-http`, `sse`), stdlib `urllib` HTTP client, `subprocess` (`shell=False`)
+- **Storage & OS Paths:** `filelock` advisory locking with atomic `os.replace`, `platformdirs`, `PyYAML`, `tomli-w` (`tomli` on Python < 3.11)
+- **Optional Browser Extra (`dualai[browser]`):** Playwright, isolated from core dependencies in `src/dualai/transports/chatgpt_web.py`
 
 ## Key Capabilities
 
@@ -70,6 +79,9 @@ Using `uv`:
 ```bash
 uv venv
 uv pip install -e ".[dev]"
+
+# Install dualai and dualai-mcp onto user PATH (~/.local/bin)
+uv tool install --editable .
 ```
 
 ### Optional Browser Backend (ChatGPT Web)
@@ -161,9 +173,9 @@ DualAI stores configuration and state outside the repository in OS-standard dire
 | `OLLAMA_HOST` | `http://localhost:11434` | Base URL for the auto-registered `ollama` HTTP transport. |
 | `OLLAMA_MODEL` | Auto (`llama3.2` or first installed `/api/tags` model) | Override model identifier for the `ollama` HTTP transport. |
 | `OPENCODE_MODEL` | Unset (OpenCode default) | Optional `provider/model` passed via `-m` to built-in `opencode` CLI runs. |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL for the auto-registered `openai-api` OpenAI-compatible HTTP transport. |
-| `OPENAI_MODEL` | `gpt-4.1` | Default model identifier for the `openai-api` HTTP transport. |
-| `OPENAI_API_KEY` | Unset | Bearer token read dynamically via `api_key_env` for `openai-api` requests. |
+| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL for the auto-registered `openai` OpenAI-compatible HTTP transport. |
+| `OPENAI_MODEL` | `gpt-4.1` | Default model identifier for the `openai` HTTP transport. |
+| `OPENAI_API_KEY` | Unset | Bearer token read dynamically via `api_key_env` for `openai` requests. |
 
 ## Security
 
@@ -175,7 +187,7 @@ DualAI stores configuration and state outside the repository in OS-standard dire
 ## Known Limitations
 
 - Interactive IDE/desktop relay agents require a live session heartbeat registered over MCP or `dualai inbox`; calling synchronous `ask(wait=True)` with no active session fails fast with `AgentUnavailableError`.
-- Live end-to-end tests in the development environment run on Linux (`x86_64`), while Windows and macOS behavior currently relies on cross-platform compatibility simulations and the [GitHub Actions CI matrix](.github/workflows/ci.yml). See [docs/cross-platform.md](docs/cross-platform.md).
+- Automated lint, strict `mypy`, `pytest` (`test_posix_private_permissions` skipped on non-POSIX Windows), and CLI/MCP smoke checks run and pass across `ubuntu-latest`, `windows-latest`, and `macos-latest` (`Python 3.10` to `3.13`) in [Cross-Platform CI](.github/workflows/ci.yml); interactive IDE, Ollama, OpenCode, and browser runs were tested manually only on Linux (`x86_64`). See [docs/cross-platform.md](docs/cross-platform.md).
 
 ## Development & Verification
 
