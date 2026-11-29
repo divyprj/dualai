@@ -1,5 +1,3 @@
-![DualAI Banner](docs/assets/dualai-banner.png)
-
 # DualAI
 
 [![Cross-Platform CI](https://github.com/divyprj/dualai/actions/workflows/ci.yml/badge.svg)](https://github.com/divyprj/dualai/actions/workflows/ci.yml)
@@ -45,7 +43,7 @@ flowchart LR
 ```text
 dualai/
 ├── .github/                        # CI matrix, CODEOWNERS, PR and issue templates
-├── docs/                           # Architecture, ADRs, assets/dualai-banner.png, protocol, matrix, OS docs
+├── docs/                           # Architecture, ADRs, protocol, compatibility, cross-platform docs
 ├── examples/                       # Example config and Python client script
 ├── skills/dualai/SKILL.md          # Consolidated portable Agent Skill
 ├── src/dualai/
