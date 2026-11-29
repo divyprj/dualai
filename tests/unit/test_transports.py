@@ -186,3 +186,97 @@ def test_cli_transport_arg_separator_and_windows_cmd_shim_guard(monkeypatch: Any
     assert bad_resp.status == RequestStatus.FAILED
     assert bad_resp.error is not None
     assert bad_resp.error.code == "cmd_shim_unsafe_arg"
+
+
+def test_http_transport_ollama_auto_selects_installed_model_and_handles_empty() -> None:
+    models_payload: dict[str, Any] = {
+        "models": [{"name": "nomic-embed-text:latest"}, {"name": "r1:latest"}]
+    }
+    captured_models: list[str] = []
+
+    class _Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def do_GET(self) -> None:
+            if self.path == "/api/tags":
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(models_payload).encode("utf-8"))
+                return
+            self.send_response(404)
+            self.end_headers()
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+            captured_models.append(body["model"])
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"message": {"content": "Auto OK"}}).encode("utf-8"))
+
+    server = HTTPServer(("127.0.0.1", 0), _Handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        transport = HttpAgentTransport(
+            "ollama",
+            name="Ollama Local HTTP",
+            base_url=f"http://127.0.0.1:{port}",
+            model="llama3.2",
+            api_style="ollama",
+            auto_select_model=True,
+        )
+        probe_rec = transport.probe()
+        assert probe_rec.status == AgentAvailability.ACTIVELY_RESPONSIVE
+        assert "model=r1:latest" in probe_rec.notes
+        assert probe_rec.metadata["model"] == "r1:latest"
+
+        resp = transport.execute(RequestEnvelope(target_agent="ollama", prompt="Ping"))
+        assert resp.status == RequestStatus.COMPLETED
+        assert resp.content == "Auto OK"
+        assert captured_models == ["r1:latest"]
+
+        models_payload["models"] = []
+        empty_probe = transport.probe()
+        assert empty_probe.status == AgentAvailability.UNAVAILABLE
+        assert "no models are installed" in empty_probe.notes
+        empty_resp = transport.execute(RequestEnvelope(target_agent="ollama", prompt="Ping"))
+        assert empty_resp.status == RequestStatus.FAILED
+        assert empty_resp.error is not None
+        assert empty_resp.error.code == "model_not_installed"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_cli_transport_extracts_opencode_ndjson_and_strips_ansi(monkeypatch: Any) -> None:
+    spec = CliAgentSpec(
+        agent_id="opencode",
+        name="OpenCode",
+        executable="opencode",
+        base_args=("run", "--format", "json"),
+        input_mode="arg",
+        json_output=True,
+    )
+    transport = CliAgentTransport(spec)
+    monkeypatch.setattr("shutil.which", lambda _: "/usr/local/bin/opencode")
+
+    ndjson_stdout = "\n".join(
+        [
+            '{"type":"step_start","part":{"type":"step-start"}}',
+            '{"type":"text","part":{"type":"text","text":"\\u001b[32mPONG\\u001b[0m"}}',
+            '{"type":"step_finish","part":{"type":"step-finish"}}',
+        ]
+    )
+
+    def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(cmd, 0, stdout=ndjson_stdout, stderr="")
+
+    monkeypatch.setattr("subprocess.run", _fake_run)
+    resp = transport.execute(RequestEnvelope(target_agent="opencode", prompt="Ping"))
+    assert resp.status == RequestStatus.COMPLETED
+    assert resp.content == "PONG"

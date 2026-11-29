@@ -23,7 +23,7 @@ from dualai.protocol.models import (
     ResponseEnvelope,
     utc_now,
 )
-from dualai.security.guard import redact_secrets
+from dualai.security.guard import redact_secrets, sanitize_untrusted_text
 from dualai.transports.base import AgentTransport
 
 _CMD_SHIM_UNSAFE_CHARS = frozenset('&|><^%!"\r\n')
@@ -141,18 +141,60 @@ class CliAgentTransport(AgentTransport):
         return cmd, prompt_text
 
     def _extract_output(self, stdout: str) -> str:
-        raw = stdout.strip()
-        if not self.spec.json_output or not raw:
-            return raw
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, dict):
-                for key in ("result", "content", "text", "response", "output"):
-                    val = parsed.get(key)
-                    if isinstance(val, str):
-                        return val.strip()
-        except json.JSONDecodeError:
-            pass
+        raw = sanitize_untrusted_text(stdout).strip()
+        if not raw:
+            return ""
+        if self.spec.json_output:
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    for key in ("result", "content", "text", "response", "output"):
+                        val = parsed.get(key)
+                        if isinstance(val, str):
+                            return sanitize_untrusted_text(val).strip()
+            except json.JSONDecodeError:
+                pass
+
+        lines = [line.strip() for line in raw.splitlines() if line.strip()]
+        if lines and lines[0].startswith("{"):
+            events: list[dict[str, object]] = []
+            all_json_dicts = True
+            for line in lines:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    all_json_dicts = False
+                    break
+                if not isinstance(item, dict):
+                    all_json_dicts = False
+                    break
+                events.append(item)
+
+            if all_json_dicts and events:
+                chunks: list[str] = []
+                is_stream_format = self.spec.json_output or any(
+                    isinstance(ev.get("part"), dict)
+                    or ev.get("type") in {"step_start", "text", "step_finish"}
+                    for ev in events
+                )
+                if is_stream_format:
+                    for ev in events:
+                        part = ev.get("part")
+                        if isinstance(part, dict) and ev.get("type") == "text":
+                            part_text = part.get("text")
+                            if isinstance(part_text, str) and part_text.strip():
+                                chunks.append(part_text.strip())
+                            continue
+                        if ev.get("type") == "text" and isinstance(ev.get("text"), str):
+                            chunks.append(str(ev["text"]).strip())
+                            continue
+                        if "type" not in ev:
+                            for key in ("result", "content", "text", "response", "output"):
+                                val = ev.get(key)
+                                if isinstance(val, str) and val.strip():
+                                    chunks.append(val.strip())
+                                    break
+                    return sanitize_untrusted_text("\n".join(chunks)).strip()
         return raw
 
     def execute(self, request: RequestEnvelope) -> ResponseEnvelope:

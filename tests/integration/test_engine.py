@@ -242,3 +242,41 @@ def test_engine_compare_and_cancel(tmp_path: Path) -> None:
     assert cancelled.status == RequestStatus.CANCELLED
     cancel_resp = engine2.get_response(qreq.request_id)
     assert cancel_resp is not None and cancel_resp.status == RequestStatus.CANCELLED
+
+
+def test_cli_provider_override_preserves_builtin_input_mode_and_opencode_model(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from dualai.transports import CliAgentTransport
+
+    cfg = DualAIConfig(
+        providers={
+            "opencode": ProviderConfig(
+                kind="cli",
+                enabled=True,
+                command="opencode",
+                args=["run", "-m", "opencode/deepseek-v4.1-flash-free", "--format", "json"],
+                json_output=True,
+            )
+        }
+    )
+    engine = DualAIEngine(config=cfg, base_dir=tmp_path / "override")
+    oc = engine.get_transport("opencode")
+    assert isinstance(oc, CliAgentTransport)
+    assert oc.spec.input_mode == "arg"
+    assert oc.spec.base_args == (
+        "run",
+        "-m",
+        "opencode/deepseek-v4.1-flash-free",
+        "--format",
+        "json",
+    )
+    assert oc.spec.json_output is True
+
+    monkeypatch.setenv("OPENCODE_MODEL", "opencode/big-pickle")
+    env_engine = DualAIEngine(base_dir=tmp_path / "env_only")
+    oc_env = env_engine.get_transport("opencode")
+    assert isinstance(oc_env, CliAgentTransport)
+    assert oc_env.spec.base_args == ("run", "-m", "opencode/big-pickle")
+    assert oc_env.spec.input_mode == "arg"

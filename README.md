@@ -159,7 +159,8 @@ DualAI stores configuration and state outside the repository in OS-standard dire
 | `DUALAI_CONFIG` | `<config_dir>/config.json` | Override the configuration JSON file path. |
 | `DUALAI_ENABLE_MOCK` | Unset | Set to `1` to enable the built-in `mock` echo transport for offline testing. |
 | `OLLAMA_HOST` | `http://localhost:11434` | Base URL for the auto-registered `ollama` HTTP transport. |
-| `OLLAMA_MODEL` | `llama3.2` | Default model identifier for the `ollama` HTTP transport. |
+| `OLLAMA_MODEL` | Auto (`llama3.2` or first installed `/api/tags` model) | Override model identifier for the `ollama` HTTP transport. |
+| `OPENCODE_MODEL` | Unset (OpenCode default) | Optional `provider/model` passed via `-m` to built-in `opencode` CLI runs. |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Base URL for the auto-registered `openai-api` OpenAI-compatible HTTP transport. |
 | `OPENAI_MODEL` | `gpt-4.1` | Default model identifier for the `openai-api` HTTP transport. |
 | `OPENAI_API_KEY` | Unset | Bearer token read dynamically via `api_key_env` for `openai-api` requests. |

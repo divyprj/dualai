@@ -41,6 +41,16 @@ async def test_mcp_stdio_full_workflow(tmp_path: Path) -> None:
 
         tools = await session.list_tools()
         tool_names = {tool.name for tool in tools.tools}
+        send_tool = next(t for t in tools.tools if t.name == "send_request")
+        mode_schema = send_tool.input_schema["properties"]["mode"]
+        assert set(mode_schema.get("enum", [])) == {
+            "standard",
+            "deep",
+            "review",
+            "architecture",
+            "research",
+            "debug",
+        }
         assert {
             "list_agents",
             "get_agent_status",

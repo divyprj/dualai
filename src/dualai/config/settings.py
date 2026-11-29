@@ -20,6 +20,8 @@ class ProviderConfig(BaseModel):
     enabled: bool = True
     command: str | None = None
     args: list[str] = Field(default_factory=list)
+    input_mode: Literal["stdin", "arg"] | None = None
+    json_output: bool | None = None
     base_url: str | None = None
     model: str | None = None
     api_key_env: str | None = None

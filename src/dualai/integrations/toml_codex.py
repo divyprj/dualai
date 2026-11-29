@@ -23,7 +23,7 @@ from dualai.storage.atomic import atomic_write_text
 if sys.version_info >= (3, 11):
     import tomllib
 else:  # pragma: no cover - Python 3.10
-    import tomli as tomllib  # type: ignore[import-not-found]
+    import tomli as tomllib
 
 
 class CodexTomlAdapter(AgentIntegrationAdapter):

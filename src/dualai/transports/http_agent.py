@@ -51,6 +51,7 @@ class HttpAgentTransport(AgentTransport):
         api_style: str = "openai",
         extra_headers: dict[str, str] | None = None,
         probe_timeout: float = 0.5,
+        auto_select_model: bool = False,
     ) -> None:
         self.agent_id = agent_id
         self.name = name
@@ -60,12 +61,55 @@ class HttpAgentTransport(AgentTransport):
         self.api_style = api_style
         self.extra_headers = extra_headers or {}
         self.probe_timeout = probe_timeout
+        self.auto_select_model = auto_select_model
 
     def _get_api_key(self) -> str | None:
         if not self.api_key_env:
             return None
         val = os.environ.get(self.api_key_env, "").strip()
         return val or None
+
+    def _fetch_ollama_models(self) -> list[str]:
+        """Fetch installed model names from Ollama `/api/tags`."""
+        url = _validate_http_url(f"{self.base_url}/api/tags")
+        req = urllib.request.Request(url, method="GET")  # noqa: S310
+        with urllib.request.urlopen(req, timeout=self.probe_timeout) as resp:  # noqa: S310
+            status_code = getattr(resp, "status", 200)
+            if not (200 <= status_code < 400):
+                raise urllib.error.HTTPError(
+                    url, status_code, "Ollama tags request failed", resp.headers, None
+                )
+            raw = resp.read().decode("utf-8", errors="replace")
+        try:
+            parsed = json.loads(raw)
+        except json.JSONDecodeError:
+            return []
+        models = parsed.get("models") if isinstance(parsed, dict) else None
+        if not isinstance(models, list):
+            return []
+        names: list[str] = []
+        for entry in models:
+            if isinstance(entry, dict):
+                name = entry.get("name")
+                if isinstance(name, str) and name.strip():
+                    names.append(name.strip())
+        return names
+
+    def _resolve_ollama_model(
+        self,
+        installed_models: list[str] | None = None,
+    ) -> tuple[str, list[str]]:
+        """Return the model to invoke on Ollama and the discovered installed model list."""
+        installed = self._fetch_ollama_models() if installed_models is None else installed_models
+        if not self.auto_select_model or not installed:
+            return self.model, installed
+        if self.model in installed:
+            return self.model, installed
+        if f"{self.model}:latest" in installed:
+            return f"{self.model}:latest", installed
+        chat_candidates = [m for m in installed if "embed" not in m.lower()]
+        chosen = chat_candidates[0] if chat_candidates else installed[0]
+        return chosen, installed
 
     def probe(self) -> AgentRecord:
         now = utc_now()
@@ -85,24 +129,38 @@ class HttpAgentTransport(AgentTransport):
 
         if self.api_style == "ollama":
             try:
-                url = _validate_http_url(f"{self.base_url}/api/tags")
-                req = urllib.request.Request(url, method="GET")  # noqa: S310
-                with urllib.request.urlopen(req, timeout=self.probe_timeout) as resp:  # noqa: S310
-                    status_code = getattr(resp, "status", 200)
-                if 200 <= status_code < 400:
+                active_model, installed = self._resolve_ollama_model()
+                if self.auto_select_model and not installed:
                     return AgentRecord(
                         agent_id=self.agent_id,
                         name=self.name,
                         kind=AgentKind.HTTP,
                         environment="http-local",
-                        status=AgentAvailability.ACTIVELY_RESPONSIVE,
+                        status=AgentAvailability.UNAVAILABLE,
                         protocols=["ollama-http"],
                         capabilities=[Capability.CHAT, Capability.CODE_REVIEW, Capability.RESEARCH],
                         config_detected=True,
                         last_seen_at=now,
                         last_verified_at=now,
-                        notes=f"Ollama reachable at {self.base_url} (model={self.model}).",
+                        notes=(
+                            f"Ollama reachable at {self.base_url}, but no models are installed "
+                            f"(run 'ollama pull <model>')."
+                        ),
                     )
+                return AgentRecord(
+                    agent_id=self.agent_id,
+                    name=self.name,
+                    kind=AgentKind.HTTP,
+                    environment="http-local",
+                    status=AgentAvailability.ACTIVELY_RESPONSIVE,
+                    protocols=["ollama-http"],
+                    capabilities=[Capability.CHAT, Capability.CODE_REVIEW, Capability.RESEARCH],
+                    config_detected=True,
+                    last_seen_at=now,
+                    last_verified_at=now,
+                    notes=f"Ollama reachable at {self.base_url} (model={active_model}).",
+                    metadata={"model": active_model, "installed_models": installed},
+                )
             except (urllib.error.URLError, TimeoutError, OSError):
                 return AgentRecord(
                     agent_id=self.agent_id,
@@ -154,9 +212,32 @@ class HttpAgentTransport(AgentTransport):
             headers["Authorization"] = f"Bearer {api_key}"
 
         if self.api_style == "ollama":
+            target_model = self.model
+            if self.auto_select_model:
+                try:
+                    target_model, installed = self._resolve_ollama_model()
+                except (urllib.error.URLError, TimeoutError, OSError):
+                    installed = [self.model]
+                if not installed:
+                    return ResponseEnvelope(
+                        request_id=request.request_id,
+                        responder_agent=self.agent_id,
+                        status=RequestStatus.FAILED,
+                        content="",
+                        conversation_id=request.conversation_id,
+                        error=ErrorDetail(
+                            code="model_not_installed",
+                            message=(
+                                f"Ollama at {self.base_url} has no installed models "
+                                "(run 'ollama pull <model>')."
+                            ),
+                            retryable=False,
+                        ),
+                        latency_ms=int((time.monotonic() - start) * 1000),
+                    )
             endpoint = _validate_http_url(f"{self.base_url}/api/chat")
             payload: dict[str, Any] = {
-                "model": self.model,
+                "model": target_model,
                 "messages": [{"role": "user", "content": prompt_text}],
                 "stream": False,
             }

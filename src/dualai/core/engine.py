@@ -81,8 +81,23 @@ class DualAIEngine:
             self._register_builtin_transports()
 
     def _register_builtin_transports(self) -> None:
+        builtin_cli_map = {spec.agent_id: spec for spec in BUILTIN_CLI_SPECS}
+        opencode_model = os.environ.get("OPENCODE_MODEL", "").strip()
+
         for spec in BUILTIN_CLI_SPECS:
-            self.register_transport(CliAgentTransport(spec))
+            resolved_spec = spec
+            if spec.agent_id == "opencode" and opencode_model:
+                resolved_spec = CliAgentSpec(
+                    agent_id=spec.agent_id,
+                    name=spec.name,
+                    executable=spec.executable,
+                    base_args=(*spec.base_args, "-m", opencode_model),
+                    input_mode=spec.input_mode,
+                    capabilities=spec.capabilities,
+                    json_output=spec.json_output,
+                    extra_env=spec.extra_env,
+                )
+            self.register_transport(CliAgentTransport(resolved_spec))
 
         self.register_transport(ChatGPTWebTransport(self.config.browser, self.paths))
 
@@ -107,13 +122,15 @@ class DualAIEngine:
             )
 
         if "ollama" not in self.config.providers:
+            explicit_ollama_model = os.environ.get("OLLAMA_MODEL", "").strip()
             self.register_transport(
                 HttpAgentTransport(
                     "ollama",
                     name="Ollama Local HTTP",
                     base_url=os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
-                    model=os.environ.get("OLLAMA_MODEL", "llama3.2"),
+                    model=explicit_ollama_model or "llama3.2",
                     api_style="ollama",
+                    auto_select_model=not bool(explicit_ollama_model),
                 )
             )
 
@@ -135,13 +152,35 @@ class DualAIEngine:
                     self._transports.pop(provider_id, None)
                 continue
             if pcfg.kind == "cli" and pcfg.command:
+                base_spec = builtin_cli_map.get(provider_id)
+                default_caps = CliAgentSpec(
+                    agent_id=provider_id,
+                    name=provider_id,
+                    executable=pcfg.command,
+                    base_args=(),
+                ).capabilities
                 self.register_transport(
                     CliAgentTransport(
                         CliAgentSpec(
                             agent_id=provider_id,
-                            name=provider_id,
+                            name=base_spec.name if base_spec else provider_id,
                             executable=pcfg.command,
-                            base_args=tuple(pcfg.args),
+                            base_args=(
+                                tuple(pcfg.args)
+                                if pcfg.args
+                                else (base_spec.base_args if base_spec else ())
+                            ),
+                            input_mode=(
+                                pcfg.input_mode
+                                if pcfg.input_mode is not None
+                                else (base_spec.input_mode if base_spec else "stdin")
+                            ),
+                            capabilities=base_spec.capabilities if base_spec else default_caps,
+                            json_output=(
+                                pcfg.json_output
+                                if pcfg.json_output is not None
+                                else (base_spec.json_output if base_spec else False)
+                            ),
                         )
                     )
                 )

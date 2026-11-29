@@ -102,7 +102,9 @@ def create_mcp_server(
         target_agent: str,
         prompt: str,
         source_agent: str = "mcp-client",
-        mode: str = "standard",
+        mode: Literal["standard", "deep", "review", "architecture", "research", "debug"] = (
+            "standard"
+        ),
         context: list[dict[str, Any]] | None = None,
         attachments: list[str] | None = None,
         conversation_id: str | None = None,
@@ -190,7 +192,9 @@ def create_mcp_server(
         targets: list[str],
         prompt: str,
         source_agent: str = "mcp-client",
-        mode: str = "standard",
+        mode: Literal["standard", "deep", "review", "architecture", "research", "debug"] = (
+            "standard"
+        ),
         context: list[dict[str, Any]] | None = None,
         timeout_seconds: int | None = None,
         include_untrusted_boundary: bool = True,

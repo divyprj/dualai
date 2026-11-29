@@ -47,7 +47,7 @@ def test_validate_safe_path_enforces_root(tmp_path: Path) -> None:
 
 def test_validate_attachment_path_size_and_digest(tmp_path: Path) -> None:
     sample = tmp_path / "payload.md"
-    sample.write_text("# Spec\nhello", encoding="utf-8")
+    sample.write_bytes(b"# Spec\nhello")
     att = validate_attachment_path(sample, max_bytes=1024)
     assert att.size_bytes == len(b"# Spec\nhello")
     assert att.sha256 is not None and len(att.sha256) == 64

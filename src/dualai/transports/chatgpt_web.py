@@ -61,7 +61,7 @@ def is_playwright_installed() -> bool:
 
 def _import_sync_playwright() -> Any:
     """Import Playwright lazily so DualAI core stays Playwright-free unless used."""
-    from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
+    from playwright.sync_api import sync_playwright
 
     return sync_playwright
 
