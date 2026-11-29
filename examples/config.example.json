@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "default_source_agent": "cli",
+  "default_target_agent": "chatgpt",
+  "default_timeout_seconds": 120,
+  "deep_timeout_seconds": 300,
+  "poll_interval_seconds": 0.25,
+  "heartbeat_ttl_seconds": 90.0,
+  "max_attachment_bytes": 26214400,
+  "enable_mock_agent": false,
+  "providers": {
+    "ollama": {
+      "kind": "http",
+      "enabled": true,
+      "api_style": "ollama",
+      "base_url": "http://localhost:11434",
+      "model": "llama3.2"
+    },
+    "openai-compatible": {
+      "kind": "http",
+      "enabled": false,
+      "api_style": "openai",
+      "base_url": "https://api.openai.com/v1",
+      "model": "gpt-4.1",
+      "api_key_env": "OPENAI_API_KEY"
+    }
+  },
+  "browser": {
+    "enabled": true,
+    "headless": false,
+    "active_thread_url": "https://chatgpt.com/",
+    "active_account": "default",
+    "preferred_browser": null
+  }
+}
