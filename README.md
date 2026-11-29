@@ -186,20 +186,6 @@ pytest -v
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions and pull request requirements, and [docs/cross-platform.md](docs/cross-platform.md) for Linux, Windows, and macOS verification details.
 
-## Sponsor & License
+## License
 
 Created by **Divyansh Prajapati**. Licensed under the [MIT License](LICENSE).
-
-<details>
-<summary>Sponsor via UPI (optional)</summary>
-
-| Field | Details |
-| :--- | :--- |
-| **Recipient** | Divyansh Prajapati |
-| **UPI ID** | `surajdivyansh104-1@oksbi` |
-
-<p align="center">
-  <img src="docs/donate_qr.png" alt="UPI QR Code" width="180" />
-</p>
-
-</details>
